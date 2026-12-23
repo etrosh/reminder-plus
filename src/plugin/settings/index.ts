@@ -163,6 +163,7 @@ export class Settings {
     today,
   ) => today;
   editorReminderDisplay: SettingModel<boolean, boolean>;
+  readingViewReminderDisplay: SettingModel<boolean, boolean>;
   primaryFormat: SettingModel<string, ReminderFormatType>;
   excludedPaths: SettingModel<string, Array<string>>;
   useCustomEmojiForTasksPlugin: SettingModel<boolean, boolean>;
@@ -711,6 +712,16 @@ export class Settings {
       .toggle(true)
       .build(new RawSerde());
 
+    this.readingViewReminderDisplay = this.settings
+      .newSettingBuilder()
+      .key("readingViewReminderDisplay")
+      .name("Show reminder pills in Reading View")
+      .desc(
+        "Render reminder dates as graphical pills in Reading View. Disable to show the raw reminder text instead.",
+      )
+      .toggle(true)
+      .build(new RawSerde());
+
     const primaryFormatBuilder = this.settings
       .newSettingBuilder()
       .key("primaryReminderFormat")
@@ -1014,6 +1025,7 @@ export class Settings {
         this.convertNonTaskLines,
         this.primaryFormat,
         this.editorReminderDisplay,
+        this.readingViewReminderDisplay,
       );
     const reminderFormatsPage = this.settings.newPage("Reminder formats");
     reminderFormatsPage

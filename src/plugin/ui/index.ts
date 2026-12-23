@@ -196,27 +196,27 @@ export class ReminderPluginUI {
       this.plugin.registerEditorExtension(
         createReminderLineHighlightExtension(),
       );
-      // Live Preview replaces callouts (and other rendered blocks) with a
-      // block widget, which discards the editor extension's decorations
-      // inside them. Those widgets render through the markdown
-      // post-processor pipeline instead, so the pills have to be built
-      // there as well (#359).
-      this.plugin.registerMarkdownPostProcessor(
-        createRenderedBlockPillPostProcessor(this.plugin),
-      );
-      // Reconfiguring editor extensions is how CM6 signals every open
-      // editor's `StateField` that something changed (`tr.reconfigured`),
-      // which is what lets the pill extension re-check the toggle
-      // immediately instead of only on the editor's next edit/selection
-      // change.
-      // The post-processor's pills live in widgets Obsidian owns, which keep
-      // their DOM until the view is recreated — `updateOptions()` alone would
-      // leave callouts showing the old state until the note is reopened.
-      this.plugin.settings.editorReminderDisplay.rawValue.onChanged(() => {
-        this.plugin.app.workspace.updateOptions();
-        rebuildMarkdownViews(this.plugin.app);
-      });
     }
+    // Live Preview replaces callouts (and other rendered blocks) with a
+    // block widget, which discards the editor extension's decorations
+    // inside them (#359), and Reading View renders every note through the
+    // markdown post-processor pipeline on both desktop and mobile.
+    this.plugin.registerMarkdownPostProcessor(
+      createRenderedBlockPillPostProcessor(this.plugin),
+    );
+    // Reconfiguring editor extensions signals every open CM6 editor's
+    // `StateField` (`tr.reconfigured`), while rebuilding markdown views
+    // refreshes post-processor output in Live Preview rendered blocks and
+    // Reading View immediately without waiting for the note to be reopened.
+    this.plugin.settings.editorReminderDisplay.rawValue.onChanged(() => {
+      if (Platform.isDesktopApp) {
+        this.plugin.app.workspace.updateOptions();
+      }
+      rebuildMarkdownViews(this.plugin.app);
+    });
+    this.plugin.settings.readingViewReminderDisplay.rawValue.onChanged(() => {
+      rebuildMarkdownViews(this.plugin.app);
+    });
 
     registerCommands(this.plugin);
   }
@@ -266,14 +266,13 @@ export class ReminderPluginUI {
     this.dndStatusBar.refresh();
     if (Platform.isDesktopApp) {
       // The pills are editor widgets whose `eq()` compares only what is
-      // rendered, and the ones inside callouts live in Obsidian-owned
-      // widgets. Reconfiguring the editor extensions re-runs their `eq()`
-      // (picking up the new tooltip text) and rebuilding the markdown views
-      // refreshes the post-processor output, without either of them waiting
-      // for the note to be edited or reopened.
+      // rendered. Reconfiguring the editor extensions re-runs their `eq()`
+      // (picking up the new tooltip text).
       this.plugin.app.workspace.updateOptions();
-      rebuildMarkdownViews(this.plugin.app);
     }
+    // Rebuilding markdown views refreshes post-processor pills in Reading View
+    // (desktop and mobile) and in Live Preview rendered blocks.
+    rebuildMarkdownViews(this.plugin.app);
     this.viewProxy.invalidate();
     this.viewProxy.reload(true);
   }

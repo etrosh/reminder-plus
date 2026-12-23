@@ -9,14 +9,8 @@ import type {
 import { MarkdownRenderChild } from "obsidian";
 import { openChooserAndApplyEdit } from "./edit-reminder";
 import type { ReminderLocation } from "./edit-reminder";
-import { decorateRenderedTaskItem } from "./rendered-pill";
+import { decorateRenderedTaskItem, determineRenderMode } from "./rendered-pill";
 import ReminderPillComponent from "./ReminderPill.svelte";
-
-/**
- * Marks the container Obsidian wraps around a block it renders inside Live
- * Preview (a callout, a table, …) instead of leaving it as editable source.
- */
-const RENDERED_BLOCK_SELECTOR = ".cm-embed-block";
 
 /** Keeps the pill's Svelte component alive exactly as long as the rendered block. */
 class ReminderPillRenderChild extends MarkdownRenderChild {
@@ -33,29 +27,34 @@ class ReminderPillRenderChild extends MarkdownRenderChild {
 }
 
 /**
- * Renders reminder pills inside the blocks that Live Preview renders as HTML
- * rather than as editable text.
+ * Renders reminder pills inside HTML blocks produced by Obsidian's markdown
+ * post-processor pipeline:
  *
- * Obsidian replaces such a block (a callout, most visibly) with a single
- * block widget covering the whole range, and CodeMirror drops every
- * decoration inside a replaced range — so the pill decorations built by
- * `createReminderPillExtension()` never reach the screen there, and the
- * reminder shows up as raw text (#359).  Those blocks are rendered through
- * the markdown post-processor pipeline, which is what this hooks into.
- *
- * Reading view is deliberately left alone: it renders through the same
- * pipeline, but the "Show reminder pills in editor" setting only promises
- * pills in the editor, and a pill there would have no editable text to fall
- * back to.  The `.cm-embed-block` ancestor is what tells the two apart.
+ * - In Live Preview, blocks Obsidian replaces with HTML widgets (callouts,
+ *   tables, … — identified by `.cm-embed-block`) are controlled by
+ *   `editorReminderDisplay` (#359).
+ * - In Reading View (desktop and mobile), rendered task items are controlled
+ *   by `readingViewReminderDisplay`.
+ * - This plugin's own rendered titles (`.reminder-markdown`) are excluded.
  */
 export function createRenderedBlockPillPostProcessor(
   plugin: ReminderPlugin,
 ): MarkdownPostProcessor {
   return (el: HTMLElement, ctx: MarkdownPostProcessorContext) => {
-    if (!plugin.settings.editorReminderDisplay.value) {
+    const mode = determineRenderMode(el);
+    if (mode === "ignore") {
       return;
     }
-    if (el.closest(RENDERED_BLOCK_SELECTOR) == null) {
+    if (
+      mode === "live-preview-block" &&
+      !plugin.settings.editorReminderDisplay.value
+    ) {
+      return;
+    }
+    if (
+      mode === "reading-view" &&
+      !plugin.settings.readingViewReminderDisplay.value
+    ) {
       return;
     }
     for (const item of Array.from(el.querySelectorAll("li.task-list-item"))) {
