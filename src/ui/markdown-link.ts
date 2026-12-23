@@ -109,7 +109,7 @@ export function handleMarkdownLinkClick(
  * Page preview core plugin (`Plugin.registerHoverLinkSource()`), which lists
  * it in its settings so the preview can be set to need the Mod key.
  */
-export const HOVER_LINK_SOURCE = "obsidian-reminder-plugin";
+export const HOVER_LINK_SOURCE = "reminder-plus";
 
 /**
  * The class added to a page preview opened from a rendered title, so it can

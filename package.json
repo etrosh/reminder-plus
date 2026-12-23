@@ -1,7 +1,7 @@
 {
-  "name": "obsidian-reminder-plugin",
-  "version": "1.10.4",
-  "description": "Manage TODOs with reminders and get notified when they are due.",
+  "name": "reminder-plus",
+  "version": "0.1.0",
+  "description": "Manage TODOs with reminders, Reading View pills, visual customization, and Italian support.",
   "main": "main.js",
   "scripts": {
     "dev": "node esbuild.config.mjs watch",

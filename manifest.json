@@ -1,10 +1,10 @@
 {
-	"id": "obsidian-reminder-plugin",
-	"name": "Reminder",
-	"version": "1.10.4",
+	"id": "reminder-plus",
+	"name": "Reminder Plus",
+	"version": "0.1.0",
 	"minAppVersion": "1.7.2",
-	"description": "Manage TODOs with reminders and get notified when they are due.",
-	"author": "uphy",
-	"authorUrl": "https://github.com/uphy",
+	"description": "Manage TODOs with reminders, Reading View pills, visual customization, and Italian support.",
+	"author": "uphy, Nicola Neri",
+	"authorUrl": "https://github.com/uphy/obsidian-reminder",
 	"isDesktopOnly": false
 }

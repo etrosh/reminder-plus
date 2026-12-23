@@ -52,7 +52,7 @@
   // loads embeds such as `![[note#^block]]`, which `renderMarkdown()` leaves
   // as an empty placeholder showing the link text.
   const scope = new RenderScope<Component>(
-    window.app.plugins.plugins["obsidian-reminder-plugin"],
+    window.app.plugins.plugins["reminder-plus"],
     () => new Component(),
   );
   onDestroy(() => scope.dispose());
