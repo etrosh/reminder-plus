@@ -1,93 +1,99 @@
-## Obsidian Reminder Plugin
+# Reminder Plus
 
-[Reminder plugin](https://uphy.github.io/obsidian-reminder/) for Obsidian. This plugin adds feature to manage markdown TODOs with reminder.
+Fork personalizzato di [Obsidian Reminder](https://github.com/uphy/obsidian-reminder) di **uphy** (base upstream `v1.10.4`), pensato per utilizzo personale con visualizzazione e modifica interattiva dei promemoria anche in **Modalità lettura**, personalizzazione grafica delle pillole e traduzione completa in **italiano**.
 
-### Features
+> **Attribuzione e licenza**: Reminder Plus deriva dal progetto open-source [uphy/obsidian-reminder](https://github.com/uphy/obsidian-reminder) e mantiene integralmente la [licenza MIT](LICENSE) originale e le relative attribuzioni.
 
-#### Set Reminders
+---
 
-You can [set reminders](https://uphy.github.io/obsidian-reminder/guide/set-reminders.html) for TODO list items with the following format.
+## Principio fondamentale
+
+Reminder Plus **non modifica mai la sintassi Markdown** delle note:
 
 ```markdown
-- [ ] Book a haircut (@2026-12-03)
-- [ ] Submit the quarterly report (@2026-11-29 17:00)
-- [x] Pay the electricity bill (@2026-11-27)
+- [ ] Effettuare il tuning dei font (@2026-12-23 11:00)
+- [ ] Preparare le immagini dei nuovi piloti (@2026-12-24)
 ```
 
-The time is optional. You will not be notified about the reminders you have already checked.
+Nessun attributo HTML, delimitatore proprietario o stile inline viene scritto nei file `.md`. Tutte le note rimangono compatibili al 100% con il plugin originale, Obsidian Tasks, Kanban e Dataview.
 
-<img src="https://raw.githubusercontent.com/uphy/obsidian-reminder/main/images/input-reminder-time.gif" width="600" />
-
-#### List Reminders
-
-You can [view the list of reminders](https://uphy.github.io/obsidian-reminder/guide/list-reminders.html) contained in all files.
-
-<img src="https://raw.githubusercontent.com/uphy/obsidian-reminder/main/images/reminder-list.png" width="600" />
-
-If you click the reminder list item, the source markdown file will be appeared.
-
-#### Reminder Notification
-
-Reminder will be [notified](https://uphy.github.io/obsidian-reminder/guide/notification.html) on Obsidian when the time comes.
-
-<img src="https://raw.githubusercontent.com/uphy/obsidian-reminder/main/images/reminder-notification1.png" width="600" />
-
-If you click `Done`, your check list item will be checked.
-Alternatively, you can postpone the reminder by choosing an option from `Snooze`.
-
-<img src="https://raw.githubusercontent.com/uphy/obsidian-reminder/main/images/reminder-notification2.png" width="600" />
-
-
-#### Note Reminders
-
-A note can also remind you from a date in its properties, without a task line. See [note reminders](https://uphy.github.io/obsidian-reminder/guide/note-reminders.html).
-
-```markdown
 ---
-follow-up: 2026-11-20
+
+## Differenze rispetto all'upstream (`uphy/obsidian-reminder`)
+
+Tutte le funzionalità originali sono conservate integralmente (notifiche, elenco laterale, calendario, snooze, formati Reminder/Tasks/Kanban/Dataview, Note reminders da frontmatter, TaskNotes, ntfy). Reminder Plus introduce:
+
+1. **Pillole automatiche in Modalità lettura (Desktop e Mobile)**
+   - Riconoscimento automatico di tutti i formati supportati dal parser originale (Reminder, Tasks, Kanban, Dataview), incluse checklist annidate, callout, link, tag e date linkate alle note giornaliere (`(@[[2026-12-23]])`).
+   - Impostazione dedicata **Mostra promemoria in Modalità lettura** (attiva per impostazione predefinita).
+2. **Modifica interattiva dalla Modalità lettura**
+   - Cliccando o toccando una pillola in Modalità lettura si apre il calendario originale precompilato con data e orario correnti.
+   - Aggiornamento atomico tramite `Vault.process()` con verifica Compare-And-Swap sulla riga sorgente (nessuna dipendenza da CodeMirror `EditorView`, preservazione di formattazione, link, tag, indentazione e modifiche concorrenti da Obsidian Sync).
+   - Aggiornamento immediato della pillola (senza uscire dalla Modalità lettura), dell'elenco laterale e delle notifiche.
+3. **Personalizzazione grafica delle pillole (Reading View + Live Preview)**
+   - Sezione **Impostazioni → Aspetto → Aspetto dei promemoria** con **anteprima live**.
+   - Colori automatici dal tema Obsidian (chiaro/scuro) oppure personalizzati (sfondo, testo, bordo).
+   - Dimensione testo, padding orizzontale/verticale e raggio degli angoli.
+   - Icone personalizzabili (differenziate per promemoria con orario e con sola data, o disattivabili).
+   - Stati visivi discreti configurabili: **Futuro**, **In scadenza** (oggi) e **Scaduto**.
+   - Selezione formato data della pillola (`DD/MM/YYYY HH:mm`, `DD/MM/YYYY`, `YYYY-MM-DD HH:mm`, `YYYY-MM-DD`, oppure formato configurato nel plugin).
+   - Tutte le personalizzazioni sono applicate via variabili CSS (`--rp-pill-*`) salvate in `data.json`.
+4. **Localizzazione italiana completa (IT / EN)**
+   - Interfaccia, impostazioni, calendario, notifiche, comandi e avvisi tradotti integralmente in italiano (`src/i18n/it.ts`), con rilevamento automatico di `it` / `it-IT` e supporto a `English`.
+   - Localizzazione date applicata per singola istanza tramite `DateTime.formatForDisplay()` senza mai modificare `moment.locale()` globale.
+5. **Co-installazione separata**
+   - ID plugin `reminder-plus`, vista `reminder-plus-list`, hover source `reminder-plus`.
+   - Installabile in `.obsidian/plugins/reminder-plus/` senza sovrascrivere `obsidian-reminder-plugin`.
+   - **Nota d'uso**: i due plugin possono restare installati nello stesso vault, ma **va tenuto abilitato uno solo dei due per volta** per evitare notifiche e pillole duplicate.
+
 ---
-```
 
-List the properties to read in the settings. This works with a date column in an Obsidian Bases table and with dates other plugins keep in properties. `Done` records the handled date in `follow-up-done` and leaves your date alone, so writing the next date reminds you again.
+## Installazione manuale (uso personale)
 
-#### Interoperability with other plugins
+1. Eseguire la build di produzione:
+   ```bash
+   ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm install
+   npm run build
+   ```
+2. Copiare (o collegare via symlink) nella cartella del vault di test:
+   ```bash
+   ln -s /Users/etrosh/Documents/Finanze/Reminder-Plus \
+     /PERCORSO/VAULT_TEST/.obsidian/plugins/reminder-plus
+   ```
+   Oppure copiare manualmente i file generati `main.js`, `styles.css` e `manifest.json` in `.obsidian/plugins/reminder-plus/`.
+3. Installare e abilitare [Hot Reload](https://github.com/pjeby/hot-reload) nel vault di test per ricaricare automaticamente il plugin ad ogni salvataggio con `npm run dev`.
+4. Abilitare **Reminder Plus** nelle impostazioni dei plugin della community (disabilitando temporaneamente l'eventuale `Reminder` originale nello stesso vault).
 
-In addition to original format `@YYYY-MM-DD`, this plugin also supports following plugin formats.
+---
 
-- [Obsidian Tasks](https://uphy.github.io/obsidian-reminder/guide/interop-tasks.html) (e.g. `📅 2021-05-02`)
-- [Kanban](https://uphy.github.io/obsidian-reminder/guide/interop-kanban.html) (e.g. `@{YYYY-MM-DD}`)
-- [TaskNotes](https://uphy.github.io/obsidian-reminder/guide/interop-tasknotes.html) (reminders kept in a task note's `reminders` property)
+## Sviluppo e test
 
-If you use the [Natural Language Dates](https://uphy.github.io/obsidian-reminder/guide/interop-nldates.html) plugin, see the guide for how to avoid the `@` autocompletion conflict.
-
-### Guide
-
-https://uphy.github.io/obsidian-reminder/
-
-### FAQ
-
-- Notification in mobile (Android/iOS)
-  - System notification in mobile device is not available because Obsidian doesn't provide the feature.
-
-### Development
-
-Requires [mise](https://mise.jdx.dev/) (which provides the pinned Node.js version), or Node.js 22 with plain npm.
+Richiede Node.js `>= 22.0.0`:
 
 ```bash
-mise run main:init      # install dependencies
-mise run dev            # watch build; rebuilds on every save
-mise run main:test      # run the test suite
-mise run main:lint:fix  # eslint --fix + tsc --noEmit + svelte-check
+ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm install   # installa le dipendenze
+npm run dev                                    # build in watch mode
+npm run build                                  # build di produzione (main.js + styles.css)
+npm run test                                   # esegue la suite Jest
+npm run lint                                   # eslint + tsc --noEmit + svelte-check
+npm run lint:fix                               # formatta/corregge e verifica
+node scripts/check-versions.mjs                # verifica coerenza manifest/versions
 ```
 
-To try your changes in a real vault, symlink this repository into the vault's plugin directory and install the [hot-reload](https://github.com/pjeby/hot-reload) plugin:
+---
+
+## Sincronizzazione con l'upstream
+
+Il remote `upstream` punta a `https://github.com/uphy/obsidian-reminder.git` (branch `main`). Per integrare aggiornamenti futuri dell'upstream:
 
 ```bash
-ln -s /path/to/obsidian-reminder /path/to/vault/.obsidian/plugins/obsidian-reminder-plugin
+git fetch upstream
+git checkout main
+git merge --ff-only upstream/main
+git checkout development
+git merge main
+# Risolvere eventuali conflitti, poi verificare:
+npm run lint && npm run test && npm run build
 ```
 
-With `mise run dev` running, every save rebuilds the plugin and hot-reload reloads it in Obsidian automatically. See [CLAUDE.md](CLAUDE.md) for an overview of the codebase and the release flow.
-
-### Support
-
-<a href="https://www.buymeacoffee.com/uphy" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" ></a>
+> **Distribuzione**: questo fork è destinato esclusivamente a utilizzo personale. I workflow GitHub Actions di pubblicazione automatica non devono essere attivati verso il catalogo Community Plugins.
