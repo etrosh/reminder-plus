@@ -424,4 +424,58 @@ describe("PluginData", (): void => {
       "broken",
     ]);
   });
+
+  test("persists and restores Reminder Plus Reading View and pill appearance settings", async (): Promise<void> => {
+    let persisted: unknown;
+    const store: DataStore = {
+      loadData: async () => persisted,
+      saveData: async (data) => {
+        persisted = data;
+      },
+    };
+
+    const first = new PluginData(store, new Reminders(() => {}));
+    await first.load();
+    first.settings.readingViewReminderDisplay.rawValue.value = false;
+    first.settings.pillDateFormat.rawValue.value = "yyyy-mm-dd";
+    first.settings.pillShowIcon.rawValue.value = false;
+    first.settings.pillIconWithTime.rawValue.value = "🔔";
+    first.settings.pillIconDateOnly.rawValue.value = "📆";
+    first.settings.pillUseCustomColors.rawValue.value = true;
+    first.settings.pillBackgroundColor.rawValue.value = "#112233";
+    first.settings.pillTextColor.rawValue.value = "#ffffff";
+    first.settings.pillBorderColor.rawValue.value = "#334455";
+    first.settings.pillFontSizePercent.rawValue.value = 95;
+    first.settings.pillPaddingX.rawValue.value = 8;
+    first.settings.pillPaddingY.rawValue.value = 2;
+    first.settings.pillBorderRadius.rawValue.value = 12;
+    first.settings.pillShowStateStyles.rawValue.value = false;
+    first.settings.pillUpcomingColor.rawValue.value = "#22c55e";
+    first.settings.pillDueSoonColor.rawValue.value = "#f59e0b";
+    first.settings.pillOverdueColor.rawValue.value = "#ef4444";
+    await first.save(true);
+
+    const second = new PluginData(store, new Reminders(() => {}));
+    await second.load();
+
+    expect(second.settings.readingViewReminderDisplay.value).toBe(false);
+    expect(second.settings.pillAppearanceOptions()).toEqual({
+      useCustomColors: true,
+      backgroundColor: "#112233",
+      textColor: "#ffffff",
+      borderColor: "#334455",
+      fontSizePercent: 95,
+      paddingX: 8,
+      paddingY: 2,
+      borderRadius: 12,
+      showIcon: false,
+      iconWithTime: "🔔",
+      iconDateOnly: "📆",
+      showStateStyles: false,
+      upcomingColor: "#22c55e",
+      dueSoonColor: "#f59e0b",
+      overdueColor: "#ef4444",
+      dateFormat: "yyyy-mm-dd",
+    });
+  });
 });

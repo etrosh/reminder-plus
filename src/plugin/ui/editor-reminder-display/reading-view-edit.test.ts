@@ -1,3 +1,9 @@
+import {
+  changeReminderFormat,
+  kanbanPluginReminderFormat,
+  reminderPluginReminderFormat,
+  tasksPluginReminderFormat,
+} from "model/format";
 import { DateTime } from "model/time";
 import {
   type ReadingViewEditDeps,
@@ -231,5 +237,53 @@ describe("editReminderFromReadingView", () => {
 
     expect(result).toBe("unchanged");
     expect(processCalls).toBe(0);
+  });
+
+  test("edits Tasks and Kanban format reminders from Reading View without altering syntax", async () => {
+    changeReminderFormat([
+      reminderPluginReminderFormat,
+      tasksPluginReminderFormat,
+      kanbanPluginReminderFormat,
+    ]);
+    try {
+      const vault = createFakeVault(
+        [
+          "- [ ] Prepare slides 📅 2026-12-23 #work",
+          "- [ ] Sync board @{2026-12-24}",
+        ].join("\n"),
+      );
+
+      const tasksRes = await editReminderFromReadingView(
+        vault.deps(async () => DateTime.parse("2026-12-28")),
+        "Board.md",
+        {
+          title: "Prepare slides #work",
+          time: DateTime.parse("2026-12-23"),
+          done: false,
+        },
+        () => ({ row: 0, sectionStart: 0, sectionEnd: 1 }),
+      );
+      const kanbanRes = await editReminderFromReadingView(
+        vault.deps(async () => DateTime.parse("2026-12-29")),
+        "Board.md",
+        {
+          title: "Sync board",
+          time: DateTime.parse("2026-12-24"),
+          done: false,
+        },
+        () => ({ row: 1, sectionStart: 0, sectionEnd: 1 }),
+      );
+
+      expect(tasksRes).toBe("applied");
+      expect(kanbanRes).toBe("applied");
+      expect(vault.content).toBe(
+        [
+          "- [ ] Prepare slides 📅 2026-12-28 #work",
+          "- [ ] Sync board @{2026-12-29}",
+        ].join("\n"),
+      );
+    } finally {
+      changeReminderFormat([reminderPluginReminderFormat]);
+    }
   });
 });

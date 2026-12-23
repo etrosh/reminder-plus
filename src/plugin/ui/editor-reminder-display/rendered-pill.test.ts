@@ -1,4 +1,11 @@
 import {
+  changeReminderFormat,
+  dataviewReminderFormat,
+  kanbanPluginReminderFormat,
+  reminderPluginReminderFormat,
+  tasksPluginReminderFormat,
+} from "model/format";
+import {
   decorateRenderedTaskItem,
   determineRenderMode,
   findReminderInRenderedText,
@@ -135,6 +142,40 @@ describe("decorateRenderedTaskItem", () => {
     expect(decorateRenderedTaskItem(item, "note.md", pill)).toBe(true);
     expect(decorateRenderedTaskItem(item, "note.md", pill)).toBe(false);
     expect(item.querySelectorAll(".reminder-pill")).toHaveLength(1);
+  });
+
+  test("recognizes Tasks, Kanban, and Dataview formats when enabled", () => {
+    changeReminderFormat([
+      reminderPluginReminderFormat,
+      tasksPluginReminderFormat,
+      kanbanPluginReminderFormat,
+      dataviewReminderFormat,
+    ]);
+    try {
+      const tasksItem = taskItem(
+        `<input type="checkbox"> Ship release 📅 2026-12-24`,
+        " ",
+      );
+      const kanbanItem = taskItem(
+        `<input type="checkbox"> Plan sprint @{2026-12-25}`,
+        " ",
+      );
+      const dataviewItem = taskItem(
+        `<input type="checkbox"> Review budget [due:: 2026-12-26]`,
+        " ",
+      );
+
+      expect(decorateRenderedTaskItem(tasksItem, "note.md", pill)).toBe(true);
+      expect(decorateRenderedTaskItem(kanbanItem, "note.md", pill)).toBe(true);
+      expect(decorateRenderedTaskItem(dataviewItem, "note.md", pill)).toBe(
+        true,
+      );
+      expect(tasksItem.textContent).toBe(" Ship release PILL");
+      expect(kanbanItem.textContent).toBe(" Plan sprint PILL");
+      expect(dataviewItem.textContent).toBe(" Review budget PILL");
+    } finally {
+      changeReminderFormat([reminderPluginReminderFormat]);
+    }
   });
 });
 
