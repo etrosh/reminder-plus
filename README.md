@@ -96,4 +96,11 @@ git merge main
 npm run lint && npm run test && npm run build
 ```
 
-> **Distribuzione**: questo fork è destinato esclusivamente a utilizzo personale. I workflow GitHub Actions di pubblicazione automatica non devono essere attivati verso il catalogo Community Plugins.
+> **Distribuzione**: questo fork (`https://github.com/etrosh/reminder-plus`) è destinato esclusivamente a utilizzo personale. I workflow GitHub Actions di pubblicazione automatica non devono essere attivati verso il catalogo Community Plugins.
+
+---
+
+## Licenza e attribuzioni
+
+- **Progetto originale**: [Obsidian Reminder](https://github.com/uphy/obsidian-reminder) di **uphy**.
+- **Licenza**: rilasciato sotto [licenza MIT](LICENSE), mantenuta integralmente dal progetto upstream.
