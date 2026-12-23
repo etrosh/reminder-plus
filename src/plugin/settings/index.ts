@@ -36,6 +36,14 @@ import type {
   TaskNotesProperties,
 } from "model/note/tasknotes-format";
 import { isDay } from "model/note/value";
+import {
+  DEFAULT_PILL_APPEARANCE,
+  PILL_DATE_FORMAT_OPTIONS,
+  type PillAppearanceOptions,
+  type PillDateFormatOption,
+  isPillDateFormatOption,
+  sanitizeCssColor,
+} from "model/pill-style";
 import { DateTime, Later, Time } from "model/time";
 import { isValidNtfyTopic } from "model/ntfy";
 import {
@@ -59,6 +67,7 @@ import {
 import type { SettingModel, SettingModelBase } from "./helper";
 import { renderNoteReminderSources } from "./note-reminder-sources";
 import type { NoteReminderSourceStats } from "./note-reminder-sources";
+import { renderPillPreview } from "./pill-preview";
 
 export const TAG_RESCAN = "re-scan";
 
@@ -164,6 +173,23 @@ export class Settings {
   ) => today;
   editorReminderDisplay: SettingModel<boolean, boolean>;
   readingViewReminderDisplay: SettingModel<boolean, boolean>;
+  pillUseCustomColors: SettingModel<boolean, boolean>;
+  pillBackgroundColor: SettingModel<string, string>;
+  pillTextColor: SettingModel<string, string>;
+  pillBorderColor: SettingModel<string, string>;
+  pillFontSizePercent: SettingModel<number, number>;
+  pillPaddingX: SettingModel<number, number>;
+  pillPaddingY: SettingModel<number, number>;
+  pillBorderRadius: SettingModel<number, number>;
+  pillShowIcon: SettingModel<boolean, boolean>;
+  pillIconWithTime: SettingModel<string, string>;
+  pillIconDateOnly: SettingModel<string, string>;
+  pillShowStateStyles: SettingModel<boolean, boolean>;
+  pillUpcomingColor: SettingModel<string, string>;
+  pillDueSoonColor: SettingModel<string, string>;
+  pillOverdueColor: SettingModel<string, string>;
+  pillDateFormat: SettingModel<string, PillDateFormatOption>;
+  private redrawPillPreview?: () => void;
   primaryFormat: SettingModel<string, ReminderFormatType>;
   excludedPaths: SettingModel<string, Array<string>>;
   useCustomEmojiForTasksPlugin: SettingModel<boolean, boolean>;
@@ -722,6 +748,235 @@ export class Settings {
       .toggle(true)
       .build(new RawSerde());
 
+    const validateOptionalColor = (
+      context: { setValidationError(error: string | null): void },
+      raw: string,
+    ) => {
+      const trimmedColor = raw.trim();
+      context.setValidationError(
+        trimmedColor.length === 0 || sanitizeCssColor(trimmedColor) !== null
+          ? null
+          : t("Enter a valid CSS color (e.g. #4f46e5) or leave empty."),
+      );
+    };
+
+    const pillDateFormatBuilder = this.settings
+      .newSettingBuilder()
+      .key("pillDateFormat")
+      .name("Pill date format")
+      .desc("Date and time format displayed inside reminder pills.")
+      .dropdown(DEFAULT_PILL_APPEARANCE.dateFormat);
+    PILL_DATE_FORMAT_OPTIONS.forEach((option) => {
+      pillDateFormatBuilder.addOption(option.label, option.value);
+    });
+    this.pillDateFormat = pillDateFormatBuilder.build({
+      unmarshal: (raw: string): PillDateFormatOption =>
+        isPillDateFormatOption(raw) ? raw : DEFAULT_PILL_APPEARANCE.dateFormat,
+      marshal: (value: PillDateFormatOption) => value,
+    });
+
+    this.pillShowIcon = this.settings
+      .newSettingBuilder()
+      .key("pillShowIcon")
+      .name("Show pill icon")
+      .desc("Display an icon inside reminder pills.")
+      .toggle(DEFAULT_PILL_APPEARANCE.showIcon)
+      .build(new RawSerde());
+
+    this.pillIconWithTime = this.settings
+      .newSettingBuilder()
+      .key("pillIconWithTime")
+      .name("Icon for reminders with time")
+      .desc("Icon displayed on pills when the reminder includes a time.")
+      .text(DEFAULT_PILL_APPEARANCE.iconWithTime)
+      .placeHolder(DEFAULT_PILL_APPEARANCE.iconWithTime)
+      .onAnyValueChanged((context) => {
+        context.setEnabled(this.pillShowIcon.value);
+      })
+      .build(new RawSerde());
+
+    this.pillIconDateOnly = this.settings
+      .newSettingBuilder()
+      .key("pillIconDateOnly")
+      .name("Icon for date-only reminders")
+      .desc("Icon displayed on pills when the reminder has only a date.")
+      .text(DEFAULT_PILL_APPEARANCE.iconDateOnly)
+      .placeHolder(DEFAULT_PILL_APPEARANCE.iconDateOnly)
+      .onAnyValueChanged((context) => {
+        context.setEnabled(this.pillShowIcon.value);
+      })
+      .build(new RawSerde());
+
+    this.pillUseCustomColors = this.settings
+      .newSettingBuilder()
+      .key("pillUseCustomColors")
+      .name("Use custom pill colors")
+      .desc(
+        "Override the automatic Obsidian theme colors for reminder pills. Leave disabled to adapt automatically to light and dark themes.",
+      )
+      .toggle(DEFAULT_PILL_APPEARANCE.useCustomColors)
+      .build(new RawSerde());
+
+    this.pillBackgroundColor = this.settings
+      .newSettingBuilder()
+      .key("pillBackgroundColor")
+      .name("Background color")
+      .desc("Custom pill background color. Leave empty for theme default.")
+      .text(DEFAULT_PILL_APPEARANCE.backgroundColor)
+      .placeHolder("Auto (theme)")
+      .color()
+      .button("Reset", () => {
+        this.pillBackgroundColor.rawValue.value = "";
+      })
+      .onAnyValueChanged((context) => {
+        context.setEnabled(this.pillUseCustomColors.value);
+        validateOptionalColor(context, this.pillBackgroundColor.value);
+      })
+      .build(new RawSerde());
+
+    this.pillTextColor = this.settings
+      .newSettingBuilder()
+      .key("pillTextColor")
+      .name("Text color")
+      .desc("Custom pill text color. Leave empty for theme default.")
+      .text(DEFAULT_PILL_APPEARANCE.textColor)
+      .placeHolder("Auto (theme)")
+      .color()
+      .button("Reset", () => {
+        this.pillTextColor.rawValue.value = "";
+      })
+      .onAnyValueChanged((context) => {
+        context.setEnabled(this.pillUseCustomColors.value);
+        validateOptionalColor(context, this.pillTextColor.value);
+      })
+      .build(new RawSerde());
+
+    this.pillBorderColor = this.settings
+      .newSettingBuilder()
+      .key("pillBorderColor")
+      .name("Border color")
+      .desc("Custom pill border color. Leave empty for theme default.")
+      .text(DEFAULT_PILL_APPEARANCE.borderColor)
+      .placeHolder("Auto (theme)")
+      .color()
+      .button("Reset", () => {
+        this.pillBorderColor.rawValue.value = "";
+      })
+      .onAnyValueChanged((context) => {
+        context.setEnabled(this.pillUseCustomColors.value);
+        validateOptionalColor(context, this.pillBorderColor.value);
+      })
+      .build(new RawSerde());
+
+    this.pillFontSizePercent = this.settings
+      .newSettingBuilder()
+      .key("pillFontSizePercent")
+      .name("Text size (%)")
+      .desc(
+        "Pill text size relative to the task text (60–140%). Default is 90%.",
+      )
+      .number(DEFAULT_PILL_APPEARANCE.fontSizePercent)
+      .placeHolder("90")
+      .build(new RawSerde());
+
+    this.pillPaddingX = this.settings
+      .newSettingBuilder()
+      .key("pillPaddingX")
+      .name("Horizontal padding (px)")
+      .desc("Left and right inner spacing of reminder pills (0–24 px).")
+      .number(DEFAULT_PILL_APPEARANCE.paddingX)
+      .placeHolder("6")
+      .build(new RawSerde());
+
+    this.pillPaddingY = this.settings
+      .newSettingBuilder()
+      .key("pillPaddingY")
+      .name("Vertical padding (px)")
+      .desc("Top and bottom inner spacing of reminder pills (0–12 px).")
+      .number(DEFAULT_PILL_APPEARANCE.paddingY)
+      .placeHolder("1")
+      .build(new RawSerde());
+
+    this.pillBorderRadius = this.settings
+      .newSettingBuilder()
+      .key("pillBorderRadius")
+      .name("Corner radius (px)")
+      .desc("Border radius of reminder pills (0–24 px).")
+      .number(DEFAULT_PILL_APPEARANCE.borderRadius)
+      .placeHolder("8")
+      .build(new RawSerde());
+
+    this.pillShowStateStyles = this.settings
+      .newSettingBuilder()
+      .key("pillShowStateStyles")
+      .name("Highlight visual states")
+      .desc(
+        "Apply subtle visual distinction between upcoming, due-soon (today), and overdue reminders.",
+      )
+      .toggle(DEFAULT_PILL_APPEARANCE.showStateStyles)
+      .build(new RawSerde());
+
+    this.pillUpcomingColor = this.settings
+      .newSettingBuilder()
+      .key("pillUpcomingColor")
+      .name("Upcoming accent color")
+      .desc("Optional border accent for future reminders. Empty uses default.")
+      .text(DEFAULT_PILL_APPEARANCE.upcomingColor)
+      .placeHolder("Auto (theme)")
+      .color()
+      .button("Reset", () => {
+        this.pillUpcomingColor.rawValue.value = "";
+      })
+      .onAnyValueChanged((context) => {
+        context.setEnabled(this.pillShowStateStyles.value);
+        validateOptionalColor(context, this.pillUpcomingColor.value);
+      })
+      .build(new RawSerde());
+
+    this.pillDueSoonColor = this.settings
+      .newSettingBuilder()
+      .key("pillDueSoonColor")
+      .name("Due-soon accent color")
+      .desc(
+        "Optional accent color for reminders due today. Empty uses a subtle theme accent.",
+      )
+      .text(DEFAULT_PILL_APPEARANCE.dueSoonColor)
+      .placeHolder("Auto (theme)")
+      .color()
+      .button("Reset", () => {
+        this.pillDueSoonColor.rawValue.value = "";
+      })
+      .onAnyValueChanged((context) => {
+        context.setEnabled(this.pillShowStateStyles.value);
+        validateOptionalColor(context, this.pillDueSoonColor.value);
+      })
+      .build(new RawSerde());
+
+    this.pillOverdueColor = this.settings
+      .newSettingBuilder()
+      .key("pillOverdueColor")
+      .name("Overdue accent color")
+      .desc(
+        "Optional accent color for overdue reminders. Empty uses a subtle theme accent.",
+      )
+      .text(DEFAULT_PILL_APPEARANCE.overdueColor)
+      .placeHolder("Auto (theme)")
+      .color()
+      .button("Reset", () => {
+        this.pillOverdueColor.rawValue.value = "";
+      })
+      .onAnyValueChanged((context) => {
+        context.setEnabled(this.pillShowStateStyles.value);
+        validateOptionalColor(context, this.pillOverdueColor.value);
+      })
+      .build(new RawSerde());
+
+    for (const setting of this.allPillAppearanceSettings()) {
+      setting.rawValue.onChanged(() => {
+        this.redrawPillPreview?.();
+      });
+    }
+
     const primaryFormatBuilder = this.settings
       .newSettingBuilder()
       .key("primaryReminderFormat")
@@ -1085,7 +1340,8 @@ export class Settings {
         this.taskNotesPropertyNames.recurrence,
         this.taskNotesPropertyNames.completedDate,
       );
-    this.settings.newPage("Display").newGroup().addSettings(
+    const displayPage = this.settings.newPage("Display");
+    displayPage.newGroup().addSettings(
       // First in this tab on purpose: it changes how every other label on
       // this page reads.
       this.language,
@@ -1095,6 +1351,31 @@ export class Settings {
       this.timeDisplayFormat,
       this.weekStart,
     );
+    displayPage
+      .newGroup("Reminder appearance")
+      .header((containerEl) => {
+        this.redrawPillPreview = renderPillPreview(containerEl, () =>
+          this.pillAppearanceOptions(),
+        );
+      })
+      .addSettings(
+        this.pillDateFormat,
+        this.pillShowIcon,
+        this.pillIconWithTime,
+        this.pillIconDateOnly,
+        this.pillUseCustomColors,
+        this.pillBackgroundColor,
+        this.pillTextColor,
+        this.pillBorderColor,
+        this.pillFontSizePercent,
+        this.pillPaddingX,
+        this.pillPaddingY,
+        this.pillBorderRadius,
+        this.pillShowStateStyles,
+        this.pillUpcomingColor,
+        this.pillDueSoonColor,
+        this.pillOverdueColor,
+      );
     this.settings
       .newPage("ntfy")
       .newGroup()
@@ -1232,6 +1513,59 @@ export class Settings {
       return lastRegistry;
     });
     setReminderFormatConfig(config);
+  }
+
+  public pillAppearanceOptions(): PillAppearanceOptions {
+    return {
+      useCustomColors: this.pillUseCustomColors.value,
+      backgroundColor: this.pillBackgroundColor.value,
+      textColor: this.pillTextColor.value,
+      borderColor: this.pillBorderColor.value,
+      fontSizePercent: this.pillFontSizePercent.value,
+      paddingX: this.pillPaddingX.value,
+      paddingY: this.pillPaddingY.value,
+      borderRadius: this.pillBorderRadius.value,
+      showIcon: this.pillShowIcon.value,
+      iconWithTime: this.pillIconWithTime.value,
+      iconDateOnly: this.pillIconDateOnly.value,
+      showStateStyles: this.pillShowStateStyles.value,
+      upcomingColor: this.pillUpcomingColor.value,
+      dueSoonColor: this.pillDueSoonColor.value,
+      overdueColor: this.pillOverdueColor.value,
+      dateFormat: this.pillDateFormat.value,
+    };
+  }
+
+  /** Appearance settings that only affect CSS custom properties (live update without rebuilding views). */
+  public pillCssSettings(): Array<SettingModel<unknown, unknown>> {
+    return [
+      this.pillUseCustomColors,
+      this.pillBackgroundColor,
+      this.pillTextColor,
+      this.pillBorderColor,
+      this.pillFontSizePercent,
+      this.pillPaddingX,
+      this.pillPaddingY,
+      this.pillBorderRadius,
+      this.pillUpcomingColor,
+      this.pillDueSoonColor,
+      this.pillOverdueColor,
+    ] as Array<SettingModel<unknown, unknown>>;
+  }
+
+  /** Appearance settings that change rendered pill text/icons/classes (require re-rendering pills). */
+  public pillContentSettings(): Array<SettingModel<unknown, unknown>> {
+    return [
+      this.pillShowIcon,
+      this.pillIconWithTime,
+      this.pillIconDateOnly,
+      this.pillShowStateStyles,
+      this.pillDateFormat,
+    ] as Array<SettingModel<unknown, unknown>>;
+  }
+
+  private allPillAppearanceSettings(): Array<SettingModel<unknown, unknown>> {
+    return [...this.pillCssSettings(), ...this.pillContentSettings()];
   }
 
   public forEach(consumer: (setting: SettingModelBase) => void) {

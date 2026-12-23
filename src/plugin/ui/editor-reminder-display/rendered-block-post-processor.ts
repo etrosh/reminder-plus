@@ -1,5 +1,6 @@
 import { t } from "i18n";
 import type ReminderPlugin from "main";
+import { buildPillPresentation } from "model/pill-style";
 import type { Reminder } from "model/reminder";
 import { EditorView } from "@codemirror/view";
 import type {
@@ -75,11 +76,19 @@ function buildPill(
   reminder: Reminder,
 ): HTMLElement {
   const container = createSpan();
+  const presentation = buildPillPresentation(
+    reminder,
+    plugin.settings.pillAppearanceOptions(),
+    plugin.settings.reminderTime.value,
+  );
   const component = new ReminderPillComponent({
     target: container,
     props: {
-      label: `⏰ ${reminder.time.toString()}`,
+      icon: presentation.icon,
+      label: presentation.text,
       title: t("Reminder: {title}", { title: reminder.title }),
+      status: presentation.status,
+      showStateStyles: presentation.showStateStyles,
     },
   });
   component.$on("activate", () => {

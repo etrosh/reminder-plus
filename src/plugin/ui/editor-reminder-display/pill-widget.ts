@@ -1,5 +1,6 @@
 import { t } from "i18n";
 import type ReminderPlugin from "main";
+import { type PillPresentation, buildPillPresentation } from "model/pill-style";
 import { EditorView, WidgetType } from "@codemirror/view";
 import { openChooserAndApplyEdit } from "./edit-reminder";
 import type { ReminderLocation } from "./edit-reminder";
@@ -18,17 +19,15 @@ import ReminderPillComponent from "./ReminderPill.svelte";
  */
 const mountedComponents = new WeakMap<HTMLElement, ReminderPillComponent>();
 
-/** Renders a single reminder's time text as a clickable "⏰ <time>" pill. */
+/** Renders a single reminder's time text as a clickable pill. */
 export class ReminderPillWidget extends WidgetType {
   /**
    * The tooltip as rendered, captured when the widget is built.
    *
-   * It is part of `eq()` because it is the only rendered text that follows the
-   * language: after a language change the span text and the reminder are
-   * unchanged, so without comparing the tooltip CodeMirror would keep the old
-   * DOM (and the old language) until the line itself changed.
+   * It is part of `eq()` because it follows the active language.
    */
   private readonly title: string;
+  private readonly presentation: PillPresentation;
 
   constructor(
     private readonly span: ReminderPillSpan,
@@ -36,18 +35,25 @@ export class ReminderPillWidget extends WidgetType {
   ) {
     super();
     this.title = t("Reminder: {title}", { title: span.reminder.title });
+    this.presentation = buildPillPresentation(
+      span.reminder,
+      plugin.settings.pillAppearanceOptions(),
+      plugin.settings.reminderTime.value,
+    );
   }
 
   override eq(other: ReminderPillWidget): boolean {
-    // Compare content only, not positions: the click flow re-resolves the
-    // reminder from the widget's current DOM position, so correctness never
-    // depends on the captured span. Ignoring positions lets CodeMirror keep
-    // the DOM of every pill below an unrelated edit instead of tearing it
-    // down and rebuilding it on each decoration rebuild.
+    // Compare rendered content only, not positions: the click flow re-resolves
+    // the reminder from the widget's current DOM position, so correctness never
+    // depends on the captured span.
     return (
       this.span.text === other.span.text &&
       this.span.reminder.title === other.span.reminder.title &&
-      this.title === other.title
+      this.title === other.title &&
+      this.presentation.icon === other.presentation.icon &&
+      this.presentation.text === other.presentation.text &&
+      this.presentation.status === other.presentation.status &&
+      this.presentation.showStateStyles === other.presentation.showStateStyles
     );
   }
 
@@ -56,8 +62,11 @@ export class ReminderPillWidget extends WidgetType {
     const component = new ReminderPillComponent({
       target: container,
       props: {
-        label: `⏰ ${this.span.reminder.time.toString()}`,
+        icon: this.presentation.icon,
+        label: this.presentation.text,
         title: this.title,
+        status: this.presentation.status,
+        showStateStyles: this.presentation.showStateStyles,
       },
     });
     component.$on("activate", () => {

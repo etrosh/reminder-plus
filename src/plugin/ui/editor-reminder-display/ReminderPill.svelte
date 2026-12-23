@@ -1,8 +1,13 @@
 <script lang="typescript">
+  import "./reminder-pill.css";
+  import type { PillStatus } from "model/pill-style";
   import { createEventDispatcher } from "svelte";
 
   export let label: string;
   export let title: string;
+  export let icon: string = "";
+  export let status: PillStatus = "upcoming";
+  export let showStateStyles: boolean = true;
 
   const dispatch = createEventDispatcher<{ activate: void }>();
 
@@ -23,6 +28,9 @@
 
 <span
   class="reminder-pill"
+  class:reminder-pill--upcoming={showStateStyles && status === "upcoming"}
+  class:reminder-pill--due-soon={showStateStyles && status === "due-soon"}
+  class:reminder-pill--overdue={showStateStyles && status === "overdue"}
   role="button"
   tabindex="0"
   aria-label={title}
@@ -31,26 +39,8 @@
   on:keydown={handleKeydown}
   on:mousedown|preventDefault|stopPropagation
 >
-  {label}
+  {#if icon}
+    <span class="reminder-pill-icon" aria-hidden="true">{icon}</span>
+  {/if}
+  <span class="reminder-pill-text">{label}</span>
 </span>
-
-<style>
-  .reminder-pill {
-    background: var(--tag-background);
-    border: 1px solid var(--tag-border-color);
-    color: var(--text-normal);
-    border-radius: calc(var(--radius-s) + 4px);
-    padding: 0 6px;
-    display: inline-flex;
-    align-items: center;
-    font-size: 0.95em;
-    cursor: pointer;
-    user-select: none;
-  }
-
-  .reminder-pill:hover,
-  .reminder-pill:focus {
-    outline: 2px solid var(--interactive-accent);
-    outline-offset: 1px;
-  }
-</style>

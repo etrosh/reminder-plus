@@ -289,6 +289,7 @@ class TextSettingModelBuilder extends AbstractSettingModelBuilder<string> {
   private _placeHolder?: TranslatableText;
   private _masked = false;
   private _date = false;
+  private _color = false;
 
   constructor(
     context: SettingContext,
@@ -329,6 +330,15 @@ class TextSettingModelBuilder extends AbstractSettingModelBuilder<string> {
     return this;
   }
 
+  /**
+   * Adds an inline color picker alongside the text input so users can pick a
+   * color visually or leave the field empty to inherit the Obsidian theme.
+   */
+  color() {
+    this._color = true;
+    return this;
+  }
+
   build<E>(serde: Serde<string, E>): SettingModel<string, E> {
     // The input of the latest render. A page is rendered again on a tab click
     // or a language change, which replaces it.
@@ -366,6 +376,18 @@ class TextSettingModelBuilder extends AbstractSettingModelBuilder<string> {
             initText(textarea);
           });
         } else {
+          if (this._color) {
+            setting.addColorPicker((picker) => {
+              if (/^#[0-9a-fA-F]{6}$/.test(rawValue.value.trim())) {
+                picker.setValue(rawValue.value.trim());
+              }
+              picker.onChange((value) => {
+                rawValue.value = value;
+                context.setValidationError(null);
+                this.onValueChange();
+              });
+            });
+          }
           setting.addText((text) => {
             initText(text);
             if (this._masked) {
@@ -620,7 +642,13 @@ class SettingModelImpl<R, E> implements SettingModel<R, E> {
 
 export class SettingGroup {
   public settings: Array<SettingModelBase> = [];
+  public renderHeader?: (containerEl: HTMLElement) => void;
   constructor(public name?: string) {}
+
+  header(renderHeader: (containerEl: HTMLElement) => void) {
+    this.renderHeader = renderHeader;
+    return this;
+  }
 
   addSettings(...settingModels: Array<SettingModelBase>) {
     this.settings.push(...settingModels);
@@ -698,6 +726,7 @@ export class SettingTabModel {
       if (group.name !== undefined) {
         new Setting(contentEl).setName(t(group.name)).setHeading();
       }
+      group.renderHeader?.(contentEl);
       group.settings.forEach((settings) => {
         settings.createSetting(contentEl);
       });

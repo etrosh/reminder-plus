@@ -51,6 +51,7 @@ import { AutoComplete } from "./autocomplete";
 import type { AutoCompletableEditor } from "./autocomplete";
 import { buildCodeMirrorPlugin } from "./editor-extension";
 import {
+  PillStyleManager,
   createReminderPillExtension,
   createRenderedBlockPillPostProcessor,
 } from "./editor-reminder-display";
@@ -70,6 +71,7 @@ export class ReminderPluginUI {
   private dndStatusBar: DndStatusBar;
   private overdueStatusBar: OverdueStatusBar;
   private noteReminderIndicator: NoteReminderIndicator;
+  private pillStyleManager: PillStyleManager;
   // Kept so a language change can re-render the open settings tab.
   private settingTab?: ReminderSettingTab;
   constructor(private plugin: ReminderPlugin) {
@@ -114,12 +116,14 @@ export class ReminderPluginUI {
     this.dndStatusBar = new DndStatusBar(plugin);
     this.overdueStatusBar = new OverdueStatusBar(plugin);
     this.noteReminderIndicator = new NoteReminderIndicator(plugin);
+    this.pillStyleManager = new PillStyleManager(plugin.app);
   }
 
   onload() {
     this.dndStatusBar.onload();
     this.overdueStatusBar.onload();
     this.noteReminderIndicator.onload();
+    this.pillStyleManager.onload(this.plugin.settings.pillAppearanceOptions());
     this.plugin.registerEvent(
       this.plugin.app.workspace.on("file-menu", (menu, file) => {
         if (
@@ -217,6 +221,21 @@ export class ReminderPluginUI {
     this.plugin.settings.readingViewReminderDisplay.rawValue.onChanged(() => {
       rebuildMarkdownViews(this.plugin.app);
     });
+    for (const setting of this.plugin.settings.pillCssSettings()) {
+      setting.rawValue.onChanged(() => {
+        this.pillStyleManager.update(
+          this.plugin.settings.pillAppearanceOptions(),
+        );
+      });
+    }
+    for (const setting of this.plugin.settings.pillContentSettings()) {
+      setting.rawValue.onChanged(() => {
+        if (Platform.isDesktopApp) {
+          this.plugin.app.workspace.updateOptions();
+        }
+        rebuildMarkdownViews(this.plugin.app);
+      });
+    }
 
     registerCommands(this.plugin);
   }
@@ -225,6 +244,8 @@ export class ReminderPluginUI {
     if (this.plugin.data.debug.value) {
       monkeyPatchConsole(this.plugin);
     }
+    // Persisted settings are now loaded from data.json: apply saved pill CSS variables.
+    this.pillStyleManager.update(this.plugin.settings.pillAppearanceOptions());
 
     // Open reminder list view. This callback will fire immediately if the
     // layout is ready, and will otherwise be enqueued.
@@ -232,6 +253,7 @@ export class ReminderPluginUI {
   }
 
   onunload() {
+    this.pillStyleManager.destroy();
     this.detachReminderList();
     this.reminderNotifier.destroy();
     closeNoteReminderModals();

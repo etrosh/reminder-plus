@@ -88,3 +88,35 @@
 .reminder-note-sources-error {
   color: var(--text-error);
 }
+
+.reminder-pill-preview-box {
+  margin: 0.5rem 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background-color: var(--background-secondary);
+}
+
+.reminder-pill-preview-title {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+
+.reminder-pill-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+}
+
+.reminder-pill-preview-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.reminder-pill-preview-caption {
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
