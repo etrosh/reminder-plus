@@ -233,14 +233,14 @@ describe("PluginData", (): void => {
 
   test("applies a persisted language while restoring", async (): Promise<void> => {
     const data = new PluginData(
-      createStore(savedData({ language: "zh-cn" })),
+      createStore(savedData({ language: "it" })),
       new Reminders(() => {}),
     );
 
     await data.load();
 
-    expect(data.settings.language.value).toBe("zh-cn");
-    expect(getLanguage()).toBe("zh-cn");
+    expect(data.settings.language.value).toBe("it");
+    expect(getLanguage()).toBe("it");
   });
 
   test("falls back to auto for a persisted language it does not ship", async (): Promise<void> => {

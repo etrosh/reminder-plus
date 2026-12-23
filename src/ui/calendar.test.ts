@@ -139,11 +139,11 @@ describe("calendar header names", (): void => {
   });
 
   test("use the plugin's translation on Automatic when it has one", (): void => {
-    window.localStorage.setItem("language", "ja");
+    window.localStorage.setItem("language", "it");
     setLanguage("auto");
 
-    expect(calendarWeekdayShortName(1, ukrainian)).toBe("月");
-    expect(calendarMonthShortName(0, ukrainian)).toBe("1月");
+    expect(calendarWeekdayShortName(1, ukrainian)).toBe("Lun");
+    expect(calendarMonthShortName(0, ukrainian)).toBe("Gen");
   });
 
   test("use the plugin's names for an explicitly selected language", (): void => {

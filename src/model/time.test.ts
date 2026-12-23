@@ -23,30 +23,17 @@ import {
  * calls moment.locale()" assertion below).
  */
 beforeAll(() => {
-  if (!moment.locales().includes("zh-cn")) {
-    moment.defineLocale("zh-cn", {
+  if (!moment.locales().includes("it")) {
+    moment.defineLocale("it", {
       months:
-        "一月_二月_三月_四月_五月_六月_七月_八月_九月_十月_十一月_十二月".split(
+        "gennaio_febbraio_marzo_aprile_maggio_giugno_luglio_agosto_settembre_ottobre_novembre_dicembre".split(
           "_",
         ),
-      monthsShort: "1月_2月_3月_4月_5月_6月_7月_8月_9月_10月_11月_12月".split(
-        "_",
-      ),
-      weekdays: "星期日_星期一_星期二_星期三_星期四_星期五_星期六".split("_"),
-      weekdaysShort: "周日_周一_周二_周三_周四_周五_周六".split("_"),
-      weekdaysMin: "日_一_二_三_四_五_六".split("_"),
-    });
-  }
-  if (!moment.locales().includes("ja")) {
-    moment.defineLocale("ja", {
-      months: "1月_2月_3月_4月_5月_6月_7月_8月_9月_10月_11月_12月".split("_"),
-      monthsShort: "1月_2月_3月_4月_5月_6月_7月_8月_9月_10月_11月_12月".split(
-        "_",
-      ),
-      weekdays: "日曜日_月曜日_火曜日_水曜日_木曜日_金曜日_土曜日".split("_"),
-      weekdaysShort: "日_月_火_水_木_金_土".split("_"),
-      weekdaysMin: "日_月_火_水_木_金_土".split("_"),
-      meridiem: (hour) => (hour < 12 ? "午前" : "午後"),
+      monthsShort: "gen_feb_mar_apr_mag_giu_lug_ago_set_ott_nov_dic".split("_"),
+      weekdays:
+        "domenica_lunedì_martedì_mercoledì_giovedì_venerdì_sabato".split("_"),
+      weekdaysShort: "dom_lun_mar_mer_gio_ven_sab".split("_"),
+      weekdaysMin: "do_lu_ma_me_gi_ve_sa".split("_"),
     });
   }
   // defineLocale() also makes the new locale global; put the app's back.
@@ -72,25 +59,27 @@ describe("parseLater()", () => {
   });
 
   test("translates the label but still parses the English input", () => {
-    setLanguage("zh-cn");
+    setLanguage("it");
 
-    expect(parseLater("in 2 hours").label).toBe("2 小时后");
-    expect(parseLater("in 1 minute").label).toBe("1 分钟后");
-    expect(parseLater("tomorrow").label).toBe("明天");
+    expect(parseLater("in 2 hours").label).toBe("Tra 2 ore");
+    expect(parseLater("in 1 minute").label).toBe("Tra 1 minuto");
+    expect(parseLater("tomorrow").label).toBe("Domani");
   });
 
   test("parses a whole list of English options under another language", () => {
-    setLanguage("zh-cn");
+    setLanguage("it");
 
     expect(
       parseLaters("In 30 minutes\nTomorrow").map((later) => later.label),
-    ).toEqual(["30 分钟后", "明天"]);
+    ).toEqual(["Tra 30 minuti", "Domani"]);
   });
 
   test("rejects an unsupported option in the selected language", () => {
-    setLanguage("zh-cn");
+    setLanguage("it");
 
-    expect(() => parseLater("in 2 fortnights")).toThrow("不支持的格式");
+    expect(() => parseLater("in 2 fortnights")).toThrow(
+      "Formato non supportato",
+    );
   });
 });
 
@@ -139,9 +128,9 @@ describe("quickPicks()", () => {
   });
 
   test("reads the typed text in English under another language", () => {
-    setLanguage("ja");
+    setLanguage("it");
     expect(labels("in 20 minutes")[0]).toBe(parseLater("in 20 minutes").label);
-    expect(labels("tomorrow")).toEqual(["明日"]);
+    expect(labels("tomorrow")).toEqual(["Domani"]);
   });
 
   test("lists an option once when two have the same label", () => {
@@ -159,30 +148,19 @@ describe("quickPicks()", () => {
 
 describe("DateTime.formatForDisplay()", () => {
   test("applies the selected language per instance, not to moment", () => {
-    setLanguage("zh-cn");
+    setLanguage("it");
 
     const time = DateTime.parse("2026-11-05");
 
-    expect(time.formatForDisplay("MMMM YYYY")).toBe("十一月 2026");
-    expect(time.formatForDisplay("ddd")).toBe("周四");
+    expect(time.formatForDisplay("MMMM YYYY")).toBe("novembre 2026");
+    expect(time.formatForDisplay("ddd")).toBe("gio");
     // The app's locale is shared with Obsidian's own date parsing, so the
     // plugin must never change it.
     expect(moment.locale()).toBe("en");
   });
 
-  test("renders Japanese month and weekday names for ja", () => {
-    setLanguage("ja");
-
-    const time = DateTime.parse("2026-11-05");
-
-    expect(time.formatForDisplay("YYYY年MMMM")).toBe("2026年11月");
-    expect(time.formatForDisplay("ddd")).toBe("木");
-    expect(time.formatForDisplay("A")).toBe("午前");
-    expect(moment.locale()).toBe("en");
-  });
-
   test("leaves format() on the app's locale, whatever the setting is", () => {
-    setLanguage("zh-cn");
+    setLanguage("it");
 
     // format() is the write path (DATE_TIME_FORMATTER.toString()); changing it
     // with the display language would make written dates unreadable to the
@@ -191,7 +169,7 @@ describe("DateTime.formatForDisplay()", () => {
       "November 2026",
     );
     expect(DateTime.parse("2026-11-05").formatForDisplay("MMMM")).toBe(
-      "十一月",
+      "novembre",
     );
   });
 
@@ -200,10 +178,10 @@ describe("DateTime.formatForDisplay()", () => {
     // moment's locale from its own UI language, and taking the resolved
     // language instead would change how dates render for everyone who never
     // touched the setting.
-    window.localStorage.setItem("language", "zh");
+    window.localStorage.setItem("language", "it");
     setLanguage("auto");
 
-    expect(getLanguage()).toBe("zh-cn");
+    expect(getLanguage()).toBe("it");
     expect(DateTime.parse("2026-11-05").formatForDisplay("MMMM")).toBe(
       "November",
     );

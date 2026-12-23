@@ -31,28 +31,28 @@ describe("t()", () => {
     expect(t("Reminder time")).toBe("Reminder time");
   });
 
-  test("translates into the selected language", () => {
-    setLanguage("zh-cn");
+  test("translates into Italian", () => {
+    setLanguage("it");
 
-    expect(t("Reminder time")).toBe("提醒时间");
-    expect(getLanguage()).toBe("zh-cn");
+    expect(t("Reminder time")).toBe("Orario del promemoria");
+    expect(getLanguage()).toBe("it");
   });
 
   test("falls back to the English text for a string without a translation", () => {
-    setLanguage("zh-cn");
+    setLanguage("it");
 
     expect(t("Some untranslated string")).toBe("Some untranslated string");
   });
 
   test("substitutes placeholders after translating", () => {
-    setLanguage("zh-cn");
+    setLanguage("it");
 
     expect(t("Disabled until {time}", { time: "09:00" })).toBe(
       "Disabled until 09:00",
     );
     expect(
       t("Reminder notifications paused until {time}", { time: "09:00" }),
-    ).toBe("提醒通知已暂停，直到 09:00");
+    ).toBe("Notifiche dei promemoria in pausa fino alle 09:00");
   });
 
   test("leaves a placeholder without a value in place", () => {
@@ -76,14 +76,14 @@ describe("tn()", () => {
     );
   });
 
-  test("uses the same translated template for both counts", () => {
-    setLanguage("zh-cn");
+  test("uses singular and plural templates in Italian", () => {
+    setLanguage("it");
 
     expect(tn(1, "Muted {count} reminder", "Muted {count} reminders")).toBe(
-      "已忽略 1 条提醒",
+      "1 promemoria silenziato",
     );
     expect(tn(3, "Muted {count} reminder", "Muted {count} reminders")).toBe(
-      "已忽略 3 条提醒",
+      "3 promemoria silenziati",
     );
   });
 });
@@ -106,12 +106,12 @@ describe("setLanguage()", () => {
       languages.push(language),
     );
 
-    setLanguage("zh-cn");
-    setLanguage("zh-cn");
+    setLanguage("it");
+    setLanguage("it");
     unsubscribe();
     setLanguage("en");
 
-    expect(languages).toEqual(["zh-cn"]);
+    expect(languages).toEqual(["it"]);
   });
 
   test("applies an invalid persisted value as auto", () => {
@@ -122,36 +122,29 @@ describe("setLanguage()", () => {
 });
 
 describe("language resolution", () => {
-  test("maps Simplified and Traditional Chinese tags to zh-cn", () => {
-    expect(languageFromTag("zh")).toBe("zh-cn");
-    expect(languageFromTag("zh-TW")).toBe("zh-cn");
-    expect(languageFromTag("zh_CN")).toBe("zh-cn");
-  });
-
-  test("maps Japanese tags to ja", () => {
-    expect(languageFromTag("ja")).toBe("ja");
-    expect(languageFromTag("ja-JP")).toBe("ja");
-    expect(languageFromTag("ja_JP")).toBe("ja");
+  test("maps Italian language tags to it", () => {
+    expect(languageFromTag("it")).toBe("it");
+    expect(languageFromTag("it-IT")).toBe("it");
+    expect(languageFromTag("it_IT")).toBe("it");
+    expect(languageFromTag("it-CH")).toBe("it");
   });
 
   test("maps every other tag to English", () => {
     expect(languageFromTag("en")).toBe("en");
     expect(languageFromTag("en-GB")).toBe("en");
     expect(languageFromTag("fr")).toBe("en");
-    expect(languageFromTag("jv")).toBe("en");
+    expect(languageFromTag("ja")).toBe("en");
+    expect(languageFromTag("zh-CN")).toBe("en");
     expect(languageFromTag("")).toBe("en");
   });
 
   test("returns the setting itself for an explicit language", () => {
-    expect(resolveLanguage("zh-cn")).toBe("zh-cn");
-    expect(resolveLanguage("ja")).toBe("ja");
+    expect(resolveLanguage("it")).toBe("it");
     expect(resolveLanguage("en")).toBe("en");
   });
 });
 
 describe("automatic language detection", () => {
-  // Obsidian defines `activeDocument` as a global; jsdom does not. Outside
-  // popout windows it is the main document, which is what jsdom provides.
   beforeAll(() => {
     (globalThis as { activeDocument?: Document }).activeDocument = document;
   });
@@ -166,36 +159,30 @@ describe("automatic language detection", () => {
   });
 
   test("follows the language Obsidian itself stored", () => {
-    window.localStorage.setItem("language", "zh");
+    window.localStorage.setItem("language", "it");
 
-    expect(resolveLanguage("auto")).toBe("zh-cn");
+    expect(resolveLanguage("auto")).toBe("it");
   });
 
-  test("falls back to the document language, mapping zh-TW to zh-cn", () => {
-    document.documentElement.lang = "zh-TW";
+  test("falls back to the document language, mapping it-IT to it", () => {
+    document.documentElement.lang = "it-IT";
 
-    expect(resolveLanguage("auto")).toBe("zh-cn");
+    expect(resolveLanguage("auto")).toBe("it");
   });
 
   test("prefers Obsidian's stored language over the document language", () => {
     window.localStorage.setItem("language", "en");
-    document.documentElement.lang = "zh";
+    document.documentElement.lang = "it";
 
     expect(resolveLanguage("auto")).toBe("en");
   });
 
-  test("follows a Japanese Obsidian", () => {
-    window.localStorage.setItem("language", "ja");
-
-    expect(resolveLanguage("auto")).toBe("ja");
-  });
-
   test("applies the detected language when the setting is auto", () => {
-    window.localStorage.setItem("language", "zh");
+    window.localStorage.setItem("language", "it-IT");
 
     setLanguage("auto");
 
-    expect(getLanguage()).toBe("zh-cn");
+    expect(getLanguage()).toBe("it");
     expect(getLanguageSetting()).toBe("auto");
   });
 });
@@ -207,14 +194,13 @@ describe("languageLabel()", () => {
 
   test("shows each language in its own language, and translates auto", () => {
     expect(languageLabel("en")).toBe("English");
-    expect(languageLabel("zh-cn")).toBe("简体中文");
-    expect(languageLabel("ja")).toBe("日本語");
+    expect(languageLabel("it")).toBe("Italiano");
     expect(languageLabel("auto")).toBe("Automatic (follow Obsidian)");
 
-    setLanguage("zh-cn");
+    setLanguage("it");
 
-    expect(languageLabel("auto")).toBe("自动（跟随 Obsidian）");
-    expect(languageLabel("zh-cn")).toBe("简体中文");
+    expect(languageLabel("auto")).toBe("Automatica (segui Obsidian)");
+    expect(languageLabel("it")).toBe("Italiano");
   });
 });
 
@@ -229,18 +215,13 @@ describe("weekday and month names", () => {
     expect(monthShortName(0)).toBe("Jan");
   });
 
-  test("follow the selected language", () => {
-    setLanguage("zh-cn");
+  test("follow Italian when selected", () => {
+    setLanguage("it");
 
-    expect(weekdayName(1)).toBe("星期一");
-    expect(weekdayShortName(0)).toBe("日");
-    expect(monthShortName(0)).toBe("1月");
-
-    setLanguage("ja");
-
-    expect(weekdayName(1)).toBe("月曜日");
-    expect(weekdayShortName(0)).toBe("日");
-    expect(monthShortName(11)).toBe("12月");
+    expect(weekdayName(1)).toBe("Lunedì");
+    expect(weekdayShortName(0)).toBe("Dom");
+    expect(monthShortName(0)).toBe("Gen");
+    expect(monthShortName(11)).toBe("Dic");
   });
 
   test("wrap around the week and the year", () => {
@@ -277,6 +258,8 @@ describe.each(LANGUAGE_CODES.filter((language) => language !== "en"))(
     test("is only consulted for non-English languages", () => {
       setLanguage(language);
       expect(hasTranslation("Reminder time")).toBe(true);
+      expect(hasTranslation("Show reminder pills in Reading View")).toBe(true);
+      expect(hasTranslation("Reminder appearance")).toBe(true);
 
       setLanguage("en");
       expect(hasTranslation("Reminder time")).toBe(false);
@@ -284,27 +267,23 @@ describe.each(LANGUAGE_CODES.filter((language) => language !== "en"))(
   },
 );
 
-describe("translated dictionaries", () => {
+describe("Italian translations", () => {
   afterEach(() => {
     setLanguage("en");
   });
 
-  test("translate the same set of English texts", () => {
-    const keysOf = (language: LanguageCode): Array<string> =>
-      Object.keys(translationsOf(language)).sort();
+  test("translates snooze phrases and Reading View / appearance labels", () => {
+    setLanguage("it");
 
-    expect(keysOf("ja")).toEqual(keysOf("zh-cn"));
-  });
-
-  test("ja translates into Japanese", () => {
-    setLanguage("ja");
-
-    expect(t("Reminder time")).toBe("リマインド時刻");
     expect(t("In {count} {unit}", { count: 3, unit: t("hours") })).toBe(
-      "3時間後",
+      "Tra 3 ore",
     );
-    expect(tn(2, "Muted {count} reminder", "Muted {count} reminders")).toBe(
-      "2件のリマインダーをミュートしました",
+    expect(t("Mark as Done")).toBe("Segna come completato");
+    expect(t("Snooze")).toBe("Rimanda");
+    expect(t("Overdue")).toBe("Scaduto");
+    expect(t("Show reminder pills in Reading View")).toBe(
+      "Mostra promemoria in Modalità lettura",
     );
+    expect(t("Reminder appearance")).toBe("Aspetto dei promemoria");
   });
 });
