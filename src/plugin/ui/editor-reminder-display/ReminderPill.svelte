@@ -25,6 +25,7 @@
   class="reminder-pill"
   role="button"
   tabindex="0"
+  aria-label={title}
   {title}
   on:click={handleActivate}
   on:keydown={handleKeydown}

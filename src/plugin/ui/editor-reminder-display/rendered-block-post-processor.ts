@@ -6,9 +6,12 @@ import type {
   MarkdownPostProcessor,
   MarkdownPostProcessorContext,
 } from "obsidian";
-import { MarkdownRenderChild } from "obsidian";
+import { MarkdownRenderChild, Notice, TFile } from "obsidian";
+import { showDateTimeChooserModal } from "plugin/ui/date-chooser-modal";
 import { openChooserAndApplyEdit } from "./edit-reminder";
 import type { ReminderLocation } from "./edit-reminder";
+import { editReminderFromReadingView } from "./reading-view-edit";
+import type { ReadingViewLineHint } from "./reading-view-edit";
 import { decorateRenderedTaskItem, determineRenderMode } from "./rendered-pill";
 import ReminderPillComponent from "./ReminderPill.svelte";
 
@@ -59,7 +62,7 @@ export function createRenderedBlockPillPostProcessor(
     }
     for (const item of Array.from(el.querySelectorAll("li.task-list-item"))) {
       decorateRenderedTaskItem(item, ctx.sourcePath, (reminder) =>
-        buildPill(plugin, ctx, reminder),
+        buildPill(plugin, ctx, el, reminder),
       );
     }
   };
@@ -68,6 +71,7 @@ export function createRenderedBlockPillPostProcessor(
 function buildPill(
   plugin: ReminderPlugin,
   ctx: MarkdownPostProcessorContext,
+  sectionEl: HTMLElement,
   reminder: Reminder,
 ): HTMLElement {
   const container = createSpan();
@@ -81,7 +85,7 @@ function buildPill(
   component.$on("activate", () => {
     // Fire-and-forget: this is a user-initiated action from a DOM event
     // handler, there's nothing to await it against.
-    void activate(plugin, container);
+    void activate(plugin, ctx, sectionEl, container, reminder);
   });
   ctx.addChild(new ReminderPillRenderChild(container, component));
   return container;
@@ -89,23 +93,101 @@ function buildPill(
 
 async function activate(
   plugin: ReminderPlugin,
+  ctx: MarkdownPostProcessorContext,
+  sectionEl: HTMLElement,
   container: HTMLElement,
+  reminder: Reminder,
 ): Promise<void> {
   const editorEl = container.closest(".cm-editor");
   const view = editorEl?.instanceOf(HTMLElement)
     ? EditorView.findFromDOM(editorEl)
     : null;
-  if (view === null) {
+  if (view !== null) {
+    try {
+      await openChooserAndApplyEdit(view, plugin, () =>
+        locateRenderedPill(view, container),
+      );
+    } catch {
+      // The chooser was cancelled (or a genuine failure occurred); either way
+      // there's nothing to recover, leave the document untouched.
+    }
     return;
   }
-  try {
-    await openChooserAndApplyEdit(view, plugin, () =>
-      locateRenderedPill(view, container),
-    );
-  } catch {
-    // The chooser was cancelled (or a genuine failure occurred); either way
-    // there's nothing to recover, leave the document untouched.
+
+  // Reading View (desktop and mobile): no CodeMirror EditorView exists, so
+  // edit the underlying file safely via Vault.process().
+  if (!ctx.sourcePath) {
+    return;
   }
+  const getFile = (path: string): TFile | null => {
+    const abstract = plugin.app.vault.getAbstractFileByPath(path);
+    return abstract instanceof TFile ? abstract : null;
+  };
+  await editReminderFromReadingView(
+    {
+      readFile: async (path) => {
+        const file = getFile(path);
+        return file === null ? null : plugin.app.vault.read(file);
+      },
+      processFile: async (path, transform) => {
+        const file = getFile(path);
+        if (file === null) {
+          return false;
+        }
+        await plugin.app.vault.process(file, transform);
+        return true;
+      },
+      chooseDateTime: async (initialTime) => {
+        try {
+          return await showDateTimeChooserModal(
+            plugin.app,
+            plugin.reminders,
+            plugin.settings.laters.value,
+            plugin.settings.reminderTimeStep.value,
+            Number(plugin.settings.weekStart.value),
+            initialTime,
+          );
+        } catch {
+          return null;
+        }
+      },
+      notify: (message) => {
+        new Notice(message);
+      },
+    },
+    ctx.sourcePath,
+    {
+      title: reminder.title,
+      time: reminder.time,
+      done: reminder.done,
+    },
+    () => locateReadingViewHint(ctx, sectionEl, container),
+  );
+}
+
+function locateReadingViewHint(
+  ctx: MarkdownPostProcessorContext,
+  sectionEl: HTMLElement,
+  container: HTMLElement,
+): ReadingViewLineHint {
+  const item = container.closest("li.task-list-item");
+  const sectionInfo =
+    (item?.instanceOf(HTMLElement) ? ctx.getSectionInfo(item) : null) ??
+    ctx.getSectionInfo(sectionEl);
+  const rawOffset =
+    item?.getAttribute("data-line") ??
+    item?.querySelector("input[data-line]")?.getAttribute("data-line");
+  const parsedOffset = rawOffset != null ? Number(rawOffset) : Number.NaN;
+  const hasOffset = Number.isInteger(parsedOffset) && parsedOffset >= 0;
+
+  if (sectionInfo != null) {
+    return {
+      row: hasOffset ? sectionInfo.lineStart + parsedOffset : undefined,
+      sectionStart: sectionInfo.lineStart,
+      sectionEnd: sectionInfo.lineEnd,
+    };
+  }
+  return hasOffset ? { row: parsedOffset } : {};
 }
 
 /**
